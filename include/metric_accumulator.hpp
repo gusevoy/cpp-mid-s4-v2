@@ -2,25 +2,11 @@
 #include <unistd.h>
 
 #include <algorithm>
-#include <any>
-#include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <functional>
-#include <iostream>
-#include <ranges>
-#include <sstream>
 #include <string>
-#include <variant>
+#include <unordered_map>
 #include <vector>
 
 #include "metric.hpp"
-
-namespace rv = std::ranges::views;
-namespace rs = std::ranges;
 
 namespace analyzer::metric_accumulator {
 
@@ -41,9 +27,9 @@ struct MetricsAccumulator {
     }
     template <typename Accumulator>
     const Accumulator &GetFinalizedAccumulator(const std::string &metric_name) const {
-        auto metric_accululator = accumulators.at(metric_name);
-        metric_accululator->Finalize();
-        return dynamic_cast<const Accumulator&>(*metric_accululator);
+        auto metric_accumulator = accumulators.at(metric_name);
+        metric_accumulator->Finalize();
+        return dynamic_cast<const Accumulator &>(*metric_accumulator);
     }
     void AccumulateNextFunctionResults(const std::vector<metric::MetricResult> &metric_results) const;
 

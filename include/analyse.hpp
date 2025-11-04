@@ -1,20 +1,8 @@
 #include <unistd.h>
 
 #include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <functional>
-#include <iomanip>
-#include <iostream>
-#include <print>
 #include <ranges>
-#include <sstream>
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "file.hpp"
@@ -38,13 +26,22 @@ namespace rs = std::ranges;
  * 5. Для каждой функции вычисляет набор метрик через переданный `metric_extractor`.
  * 6. Возвращает вектор пар: (функция, результаты её метрик).
  */
-auto AnalyseFunctions(const std::vector<std::string> &files,
+auto AnalyzeFunctions(const std::vector<std::string> &files,
                       const analyzer::metric::MetricExtractor &metric_extractor) {
     // здесь ваш код
+    return files | std::views::transform([](auto &&file_name) {
+               auto file = file::File{file_name};
+               return function::FunctionExtractor{}.Get(file);
+           }) |
+           rv::join | std::views::transform([&metric_extractor](auto &&f) {
+               auto metrics = metric_extractor.Get(f);
+               return std::make_pair(f, metrics);
+           }) |
+           rs::to<std::vector<std::pair<function::Function, metric::MetricResults>>>();
 }
 
 /**
- * 
+ *
  * @brief Группирует результаты анализа по классам.
  *
  * Эта функция:
@@ -63,6 +60,11 @@ auto AnalyseFunctions(const std::vector<std::string> &files,
  */
 auto SplitByClasses(const auto &analysis) {
     // здесь ваш код
+    return analysis | rv::filter([](const auto &p) { return p.first.class_name.has_value(); }) |
+           rv::chunk_by([](const auto &lhs, const auto &rhs) {
+               return lhs.first.class_name.value() == rhs.first.class_name.value();
+           }) |
+           rs::to<std::vector<std::vector<std::pair<function::Function, metric::MetricResults>>>>();
 }
 
 /**
@@ -75,19 +77,25 @@ auto SplitByClasses(const auto &analysis) {
  */
 auto SplitByFiles(const auto &analysis) {
     // здесь ваш код
+    return analysis |
+           rv::chunk_by([](const auto &lhs, const auto &rhs) { return lhs.first.filename == rhs.first.filename; }) |
+           rs::to<std::vector<std::vector<std::pair<function::Function, metric::MetricResults>>>>();
 }
 
 /**
  * @brief Агрегирует метрики всех функций с помощью аккумулятора.
  *
  * Эта функция:
- * - Проходит по каждому элементу результата `AnalyseFunctions`
+ * - Проходит по каждому элементу результата `AnalyzeFunctions`
  *   (то есть по каждой функции и её метрикам).
  * - Передаёт результаты метрик (`elem.second`) в аккумулятор через `AccumulateNextFunctionResults`.
  */
 void AccumulateFunctionAnalysis(const auto &analysis,
                                 const analyzer::metric_accumulator::MetricsAccumulator &accumulator) {
     // здесь ваш код
+    rs::for_each(
+        analysis, [&accumulator](const auto &metric) { accumulator.AccumulateNextFunctionResults(metric); },
+        &std::pair<function::Function, metric::MetricResults>::second);
 }
 
 }  // namespace analyzer

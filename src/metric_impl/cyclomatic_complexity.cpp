@@ -1,23 +1,20 @@
 #include "metric_impl/cyclomatic_complexity.hpp"
 
+#include <algorithm>
+#include <functional>
+#include <ranges>
 #include <unistd.h>
 
-#include <algorithm>
 #include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <fstream>
-#include <functional>
-#include <iostream>
-#include <ranges>
-#include <sstream>
 #include <string>
-#include <variant>
-#include <vector>
 
 namespace analyzer::metric::metric_impl {
+
+namespace rv = std::ranges::views;
+namespace rs = std::ranges;
+
 std::string CyclomaticComplexityMetric::Name() const { return kName; }
+
 MetricResult::ValueType CyclomaticComplexityMetric::CalculateImpl(const function::Function &f) const {
     // Получаем строковое представление AST (абстрактного синтаксического дерева) функции.
     // Это S-выражение, сгенерированное утилитой tree-sitter, например:
@@ -65,5 +62,16 @@ MetricResult::ValueType CyclomaticComplexityMetric::CalculateImpl(const function
     // в цикле (это допустимо, так как вы работаете со строковым представлением AST,
     // а не с исходным кодом напрямую).
 
+    return rs::fold_left(complexity_nodes | rv::transform([&function_ast](const auto &node) {
+                             size_t start = 0;
+                             int node_count{};
+
+                             while ((start = function_ast.find(node, start)) != std::string::npos) {
+                                 ++node_count;
+                                 start += node.length();
+                             }
+                             return node_count;
+                         }),
+                         1, std::plus<int>());
 }
 }  // namespace analyzer::metric::metric_impl
