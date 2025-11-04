@@ -1,24 +1,14 @@
 #include "metric_accumulator.hpp"
 
-#include <unistd.h>
-
-#include <algorithm>
-#include <any>
-#include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <functional>
-#include <iostream>
 #include <ranges>
-#include <sstream>
-#include <string>
-#include <variant>
+#include <unistd.h>
 #include <vector>
 
 namespace analyzer::metric_accumulator {
+
+namespace rv = std::ranges::views;
+namespace rs = std::ranges;
+
 /**
  * @brief Накапливает результаты метрик для одной функции.
  *
@@ -32,7 +22,11 @@ namespace analyzer::metric_accumulator {
  */
 void MetricsAccumulator::AccumulateNextFunctionResults(const std::vector<metric::MetricResult> &metric_results) const {
     // здесь ваш код
+    rs::for_each(metric_results, [this](const auto &metric_result) {
+        accumulators.at(metric_result.metric_name)->Accumulate(metric_result);
+    });
 }
+
 /**
  * @brief Сбрасывает состояние всех аккумуляторов.
  *
@@ -42,6 +36,7 @@ void MetricsAccumulator::AccumulateNextFunctionResults(const std::vector<metric:
  */
 void MetricsAccumulator::ResetAccumulators() {
     // здесь ваш код
+    rs::for_each(accumulators | rv::values, [](auto &&accumulator) { accumulator->Reset(); });
 }
 
 }  // namespace analyzer::metric_accumulator
